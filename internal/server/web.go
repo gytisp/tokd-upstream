@@ -584,6 +584,21 @@ func normalizeName(s string) string {
 	return s
 }
 
+// normalizeSecret cleans a value typed into the Secret textarea. Browsers submit textarea
+// line breaks as CRLF, so a pasted SSH/PEM key would come back with \r in every line and
+// tools reject it ("not a key file"). Line endings become LF, trailing ones are dropped,
+// and a multi-line value keeps one final LF because OpenSSH/PEM key parsers need it.
+// A single-line token is returned without any line break, as before.
+func normalizeSecret(v string) string {
+	v = strings.ReplaceAll(v, "\r\n", "\n")
+	v = strings.ReplaceAll(v, "\r", "\n")
+	v = strings.TrimRight(v, "\n")
+	if strings.Contains(v, "\n") {
+		v += "\n"
+	}
+	return v
+}
+
 var validEnv = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
 
 func (s *Server) doTokenSave(w http.ResponseWriter, r *http.Request) {
@@ -605,8 +620,7 @@ func (s *Server) doTokenSave(w http.ResponseWriter, r *http.Request) {
 		EnvName:       strings.TrimSpace(r.FormValue("env_name")),
 		NeedsApproval: r.FormValue("needs_approval") == "on",
 	}
-	value := r.FormValue("value")
-	value = strings.TrimRight(value, "\r\n")
+	value := normalizeSecret(r.FormValue("value"))
 	var expires *int64
 	if e := r.FormValue("expires_at"); e != "" {
 		tm, err := time.ParseInLocation("2006-01-02", e, time.Local)

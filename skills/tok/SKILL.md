@@ -41,7 +41,9 @@ tok exec --reason "list open Zabbix problems for ACME hosts, user asked why acme
 
 If a token needs approval, tok exits with code 3 and prints a link. Then:
 
-1. Show the user the link as-is in your reply, with one line on what you want to do and why, and stop your turn (or, if you prefer to keep working, run `tok wait <request_id>` with a Bash timeout of 600000 ms; it returns once they decide).
+1. Put the full link in your final reply, as plain text on its own line, with one line on what you want to do and why, and end your turn. The user does not see tool output and usually not your thinking or the text written between tool calls; a link that is only there is lost. Saying "waiting for your approval" without the link is the failure to avoid.
+   - Several tokens need approval: collect them all first, then list every link in the one reply.
+   - Want to block instead of ending the turn: first send the link through a channel the user reads in full mid-turn (e.g. a send-to-user / notify tool if your harness has one); only then run `tok wait <request_id>` with a Bash timeout of 600000 ms. No such channel: end the turn as above.
 2. After they approve (passkey or password), rerun the exact same command. The approval covers this machine and token for the window they chose (5-60 min), so repeated calls in that window don't ask again.
 3. If they deny, don't retry; ask what they want instead.
 

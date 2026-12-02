@@ -553,7 +553,7 @@ func use(c *config, name, reason, cmdline string, reveal bool) (*useResult, erro
 		}
 		if !isTerminal(os.Stdin) || os.Getenv("CLAUDECODE") != "" || os.Getenv("AI_AGENT") != "" {
 			return nil, &apiError{Code: http.StatusAccepted, Msg: fmt.Sprintf(
-				"token %q needs approval. Show the user this link and ask them to approve:\n  %s\nThen run `tok wait %s` (blocks up to 10 min) or simply rerun this command after they confirm.",
+				"token %q needs approval. The user cannot see this output: copy this link into your reply to them and end your turn:\n  %s\nRerun this command after they confirm. (To block instead, first send them the link where they can read it, then run `tok wait %s`.)",
 				name, url, id)}
 		}
 		fmt.Fprintf(os.Stderr, "tok: %q needs approval: %s\n", name, url)

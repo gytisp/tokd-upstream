@@ -121,6 +121,18 @@ var funcs = template.FuncMap{
 		}
 		return fmt.Sprintf("%d days ago", int(d.Hours()/24))
 	},
+	// unix gives a sortable number for table cells (data-sort); def is used for a nil time.
+	"unix": func(t any, def int64) int64 {
+		switch v := t.(type) {
+		case time.Time:
+			return v.Unix()
+		case *time.Time:
+			if v != nil {
+				return v.Unix()
+			}
+		}
+		return def
+	},
 	"date": func(t any) string {
 		switch v := t.(type) {
 		case time.Time:
@@ -545,8 +557,29 @@ func (s *Server) pageTokens(w http.ResponseWriter, r *http.Request) {
 		}
 		toks = f
 	}
+	// approval=yes|no narrows further; the counts are taken after the scope filter.
+	approval := r.URL.Query().Get("approval")
+	if approval != "yes" && approval != "no" {
+		approval = ""
+	}
+	var needs, free []*Token
+	for _, t := range toks {
+		if t.NeedsApproval {
+			needs = append(needs, t)
+		} else {
+			free = append(free, t)
+		}
+	}
+	all := len(toks)
+	switch approval {
+	case "yes":
+		toks = needs
+	case "no":
+		toks = free
+	}
 	scopes, _ := s.db.scopes()
-	s.render(w, r, "tokens", map[string]any{"Tokens": toks, "Scopes": scopes, "Scope": scope, "Now": time.Now()})
+	s.render(w, r, "tokens", map[string]any{"Tokens": toks, "Scopes": scopes, "Scope": scope, "Now": time.Now(),
+		"Approval": approval, "CountAll": all, "CountNeeds": len(needs), "CountFree": len(free)})
 }
 
 func (s *Server) pageTokenEdit(w http.ResponseWriter, r *http.Request) {

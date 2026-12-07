@@ -89,7 +89,63 @@ document.addEventListener('click', async ev => {
   } catch (e) { show(e.message, false); }
 });
 
-// Reveal / copy buttons on the token list.
+// Sortable tables: <table data-sortable="key">, headers <th data-sort="text|num"> holding a button.
+// A cell's data-sort is the value compared (falls back to its text). The choice is remembered per table.
+function sortTable(table, i, dir) {
+  const th = table.tHead.rows[0].cells[i];
+  if (!th || !th.dataset.sort) return;
+  const key = r => { const c = r.cells[i]; return c.dataset.sort ?? c.textContent.trim(); };
+  const cmp = th.dataset.sort === 'num' ? (a, b) => key(a) - key(b)
+    : (a, b) => key(a).localeCompare(key(b), undefined, { numeric: true, sensitivity: 'base' });
+  const body = table.tBodies[0];
+  [...body.rows].sort((a, b) => dir * cmp(a, b)).forEach(r => body.append(r));
+  table.querySelectorAll('th[aria-sort]').forEach(h => h.removeAttribute('aria-sort'));
+  th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending');
+}
+document.addEventListener('click', ev => {
+  const th = ev.target.closest('th[data-sort]');
+  if (!th) return;
+  const table = th.closest('table');
+  const dir = th.getAttribute('aria-sort') === 'ascending' ? -1 : 1;
+  sortTable(table, th.cellIndex, dir);
+  try { localStorage.setItem('sort:' + table.dataset.sortable, th.cellIndex + ':' + dir); } catch (e) {}
+});
+document.querySelectorAll('table[data-sortable]').forEach(t => {
+  try {
+    const [i, dir] = (localStorage.getItem('sort:' + t.dataset.sortable) || '').split(':').map(Number);
+    if (dir) sortTable(t, i, dir);
+  } catch (e) {}
+});
+
+// Name filter above the token list: hides rows whose token name doesn't contain the text (case-insensitive).
+// The text is kept for this browser tab, so it survives switching the scope/approval filters.
+function filterTokens(input) {
+  const table = document.querySelector('table[data-sortable="' + input.dataset.filter + '"]');
+  if (!table) return;
+  const q = input.value.trim().toLowerCase();
+  let shown = 0;
+  for (const r of table.tBodies[0].rows) {
+    const name = (r.cells[0].dataset.sort || '').toLowerCase();
+    r.hidden = q !== '' && !name.includes(q);
+    if (!r.hidden) shown++;
+  }
+  table.hidden = shown === 0;
+  const none = table.parentElement.querySelector('.nomatch');
+  if (none) none.hidden = shown !== 0;
+  try { sessionStorage.setItem('filter:' + input.dataset.filter, input.value); } catch (e) {}
+}
+document.addEventListener('input', ev => {
+  if (ev.target.matches('input[data-filter]')) filterTokens(ev.target);
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && ev.target.matches('input[data-filter]')) { ev.target.value = ''; filterTokens(ev.target); }
+});
+document.querySelectorAll('input[data-filter]').forEach(i => {
+  try { i.value = sessionStorage.getItem('filter:' + i.dataset.filter) || ''; } catch (e) {}
+  if (i.value) filterTokens(i);
+});
+
+// Reveal / copy buttons on the token list and the token page.
 document.addEventListener('click', async ev => {
   const btn = ev.target.closest('button[data-reveal]');
   if (!btn) return;

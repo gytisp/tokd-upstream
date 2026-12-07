@@ -8,6 +8,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -76,6 +77,30 @@ func TestFlow(t *testing.T) {
 	form("/tokens", url.Values{"name": {"zabbix-acme"}, "scope": {"acme"}, "value": {"abcdefghijklmnop"}, "description": {"zabbix api"}})
 	form("/tokens", url.Values{"name": {"prod-db"}, "scope": {"acme"}, "value": {"short"}, "needs_approval": {"on"}})
 	form("/tokens", url.Values{"name": {"ha"}, "scope": {"home"}, "value": {"home-secret-1234"}})
+
+	// token list filters: approval on its own and together with scope
+	for q, want := range map[string][]string{
+		"approval=yes":            {"prod-db"},
+		"approval=no":             {"zabbix-acme", "ha"},
+		"scope=acme&approval=no":  {"zabbix-acme"},
+		"scope=acme&approval=yes": {"prod-db"},
+	} {
+		r, err := web.Get(ts.URL + "/tokens?" + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(r.Body)
+		r.Body.Close()
+		if !strings.Contains(string(b), `data-filter="tokens"`) {
+			t.Fatalf("/tokens?%s: name filter field missing", q)
+		}
+		for _, name := range []string{"prod-db", "zabbix-acme", "ha"} {
+			listed := strings.Contains(string(b), ">"+name+"</a>")
+			if listed != slices.Contains(want, name) {
+				t.Fatalf("/tokens?%s: %s listed=%v, want %v", q, name, listed, want)
+			}
+		}
+	}
 
 	// device login limited to acme
 	var start map[string]any
